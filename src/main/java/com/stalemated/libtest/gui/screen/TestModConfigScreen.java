@@ -10,6 +10,7 @@ import com.stalemated.libtest.config.TestModConfigRegistry;
 import com.stalemated.libtest.config.model.TestModConfig;
 import com.stalemated.libtest.config.model.TestModConfigInherited;
 import com.stalemated.libtest.config.model.TestModConfigLocal;
+import com.stalemated.libtest.config.model.TestShape;
 import com.stalemated.libtest.config.nested.DummyEnchantmentRules;
 import dev.isxander.yacl3.api.ButtonOption;
 import dev.isxander.yacl3.api.OptionDescription;
@@ -51,17 +52,20 @@ public final class TestModConfigScreen {
         return YaclScreenBuilder.create(parent, Component.translatable("s_lib_test_mod.config.title"), SLibTestMod.MOD_ID)
                 .controllerRegistry(controllers())
                 .category(synced, "synced", category -> category
+                        .label(Component.translatableWithFallback("s_lib_test_mod.client_pack.probe", "Client pack: not loaded"))
                         .group("primitives", group -> group
                                 .include("testInt", "testLong", "testFloat", "testDouble", "sliderStep005", "sliderStep0002",
-                                        "percentage", "testBoolean", "testString", "testEnum"))
+                                        "percentage", "preciseDouble", "testBoolean", "testString", "testEnum"))
                         .group("adapters", group -> group
                                 .include("primaryColor", "translucentAccent", "chatHighlightColor", "customRgbTextColor",
-                                        "itemFilterRegex", "favoriteWeapon", "soundEffectId", "playerProfileId", "spawnOffset")
+                                        "itemFilterRegex", "literalFilter", "favoriteWeapon", "soundEffectId", "playerProfileId", "spawnOffset")
                                 .configureOption("playerProfileId", option -> option.available(false)))
                         .listOption("colorPalette")
                         .listOption("statusIndicators")
+                        .listOption("shapes")
                         .group("list_elements", group -> group
-                                .listElement("statusIndicators", 0, "first_status_indicator", TextColor.fromRgb(0x55FF55)))
+                                .listElement("statusIndicators", 0, "first_status_indicator", TextColor.fromRgb(0x55FF55))
+                                .listElement("shapes", 0, "first_shape", TestShape.ROUND))
                         .listOption("itemBlacklist")
                         .listOption("allowedDimensions")
                         .mapPairsOption("translationAliases")
@@ -70,7 +74,9 @@ public final class TestModConfigScreen {
                                 .include("serverInformedInt", "localClientToggle", "localDouble"))
                         .nestedMap("enchantmentRules")
                         .nestedList("tooltipEntries"))
-                .category(synced, "visual_settings", category -> category.nested("visualSettings"))
+                .category(synced, "visual_settings", category -> category
+                        .group("overlay_gate", group -> group.include("testBoolean"))
+                        .nested("visualSettings"))
                 .category(synced, "enchantment_allowed", category -> category
                         .nestedMapLists("enchantmentRules", allowedEnchantments(enchantmentIds)))
                 .category(synced, "tooltip_entries", category -> category

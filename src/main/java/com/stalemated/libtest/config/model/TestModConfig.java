@@ -26,6 +26,7 @@ import org.joml.Vector3f;
 
 import java.awt.Color;
 import java.util.ArrayList;
+import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -74,6 +75,9 @@ public class TestModConfig {
     @Format("%.0f%%")
     public float percentage = 75;
 
+    @Comment("Double without a range and with five decimals: the screen must not round it")
+    public double preciseDouble = 0.12345;
+
     @Comment("Basic boolean toggle")
     public boolean testBoolean = true;
 
@@ -112,6 +116,9 @@ public class TestModConfig {
 
     @Comment("Compiled regex Pattern for item/entity filtering")
     public Pattern itemFilterRegex = Pattern.compile("minecraft:.*_pickaxe");
+
+    @Comment("Pattern compiled with LITERAL, which has no inline form: the config screen shows it greyed out")
+    public Pattern literalFilter = Pattern.compile("minecraft:stone.bricks", Pattern.LITERAL);
 
     @Comment("Direct Minecraft Item/Block identifier binding (uses Item dropdown without #tags)")
     @ItemDropdown(allowTags = false)
@@ -162,6 +169,12 @@ public class TestModConfig {
             ResourceIds.of("minecraft", "the_nether"),
             ResourceIds.of("minecraft", "the_end")
     ));
+
+    @Comment("List of an enum whose constants have a class body")
+    public List<TestShape> shapes = new ArrayList<>(List.of(TestShape.ROUND, TestShape.SQUARE));
+
+    @Comment("Map with enum keys: it lives in the config file only, since config screens edit maps with String keys")
+    public Map<TestEnum, Integer> enumWeights = new EnumMap<>(Map.of(TestEnum.OPTION_A, 1, TestEnum.OPTION_B, 2));
 
     @Comment("Key-value translation aliases map with native primitive string leaves")
     public Map<String, String> translationAliases = new TreeMap<>(Map.of(

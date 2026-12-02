@@ -3,11 +3,16 @@ package com.stalemated.libtest;
 import com.mojang.blaze3d.platform.InputConstants;
 import com.stalemated.lib.client.ClientPlatformHelper;
 import com.stalemated.lib.client.SLibConfigScreens;
+import com.stalemated.lib.client.resource.SLibResourcePacks;
+import com.stalemated.lib.util.ResourceIds;
 import com.stalemated.libtest.client.TestModTooltips;
 import com.stalemated.libtest.client.WeaponStatsTooltip;
 import com.stalemated.libtest.config.TestModConfigRegistry;
 import com.stalemated.libtest.gui.screen.TestModConfigScreen;
 import net.minecraft.client.KeyMapping;
+import net.minecraft.network.chat.Component;
+
+import java.nio.charset.StandardCharsets;
 
 //? if fabric {
 import net.fabricmc.api.ClientModInitializer;
@@ -33,9 +38,13 @@ implements ClientModInitializer
     }
     *///?}
 
+    private static final String CLIENT_PACK_LANG = "{\"s_lib_test_mod.client_pack.probe\": \"Client pack: loaded\"}";
+
     static void init() {
         ClientPlatformHelper.registerKeyBinding(pingKey());
         SLibConfigScreens.register(SLibTestMod.MOD_ID, () -> TestModConfigScreen::create);
+        SLibResourcePacks.registerClientPack(ResourceIds.of(SLibTestMod.MOD_ID, "probe"), Component.literal("S-Lib Test Pack"),
+                files -> files.bytes(ResourceIds.of(SLibTestMod.MOD_ID, "lang/en_us.json"), CLIENT_PACK_LANG.getBytes(StandardCharsets.UTF_8)));
         TestModTooltips.reload(TestModConfigRegistry.CONFIG.get());
         TestModConfigRegistry.CONFIG.onChange(TestModTooltips::reload);
         //? if fabric && <1.21 {
