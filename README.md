@@ -5,11 +5,11 @@ Built on [Stalemated's Stonecutter template](https://github.com/Stalemated/templ
 
 ## Versions
 
-| Loader       | 1.20.1 | 1.21.1 | 26.3 |
-|:-------------|:------:|:------:|:----:|
-| **Fabric**   |   ✅   |   ✅   |  ✅  |
-| **Forge**    |   ✅   |   ❌   |  ❌  |
-| **NeoForge** |   ❌   |   ✅   |  ✅  |
+| Loader       | 1.20.1 | 1.21.1 | 1.21.3 | 26.3 |
+|:-------------|:------:|:------:|:------:|:----:|
+| **Fabric**   |   ✅   |   ✅   |   ✅   |  ✅  |
+| **Forge**    |   ✅   |   ❌   |   ❌   |  ❌  |
+| **NeoForge** |   ❌   |   ✅   |   ✅   |  ✅  |
 
 ---
 
@@ -33,7 +33,7 @@ Built on [Stalemated's Stonecutter template](https://github.com/Stalemated/templ
 ```
 
 - Each node runs in `run/<node>`. The client and the server of a node share that folder, so they also share the config files in `run/<node>/config/s-lib_test_mod/`: `config.json5` (synced) and `config_local.json5` (local).
-- `build` builds every node and runs `TestModConfigScreenTest` on each one. The test builds both screens and checks the lang file.
+- `build` builds every node and runs the JUnit tests on each one. `TestModConfigScreenTest` builds both screens and checks the lang file, and `TestModConfigLoadTest` loads config files with bad elements, a key written in other case and values their type cannot read.
 - `-PnoYacl` starts a run without YACL, Mod Menu, and the Forge parsers:
 
 ```bash
@@ -52,13 +52,15 @@ Built on [Stalemated's Stonecutter template](https://github.com/Stalemated/templ
 
 The config screen is "S-Lib Test Mod Config".
 
-| Tab                       | Builder call                                                     | What it shows                                                                                                                                                                                                                                                              |
-|---------------------------|------------------------------------------------------------------|----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
-| Synced Config             | `category(synced, "synced", ...)`                                | Groups made with `include` (primitives, adapters), `configureOption` (Player Profile UUID is disabled), `listOption`, `listElement` (First Status Indicator edits `statusIndicators[0]`), `mapPairsOption`, `dropdown` (Client Preferences), `nestedMap` and `nestedList`. |
-| Visual Settings           | `nested("visualSettings")`                                       | A nested object whose options use `@EnabledIf`: Enable HUD Overlay needs Test Boolean Toggle from the Synced Config tab, and HUD Scale needs Enable HUD Overlay.                                                                                                           |
-| Enchantment Allowed Lists | `nestedMapLists("enchantmentRules", ...)`                        | One "Allowed with <enchantment>" list per enchantment of the game, then the keys of `enchantmentRules`. In 1.21.1 and 26.3 the enchantments come from the world, so outside a world only the map keys are shown.                                                           |
-| Custom Tooltips           | `group("tooltip_tools", ...)` and `nestedList("tooltipEntries")` | The Edit First Entry and Add Entry buttons, which open the Tooltip Entry screen (`editListElement`/`addListElement` with `livePreview`), and the tooltip entries, with S-Lib's own Add Entry under the list title and Remove Entry in each entry.                          |
-| Local Config              | `autoGenerate`                                                   | The local config, which never syncs.                                                                                                                                                                                                                                       |
+| Tab                       | Builder call                                                     | What it shows                                                                                                                                                                                                                                                                                                                                                                            |
+|---------------------------|------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| Synced Config             | `category(synced, "synced", ...)`                                | A label that reads `Client pack: loaded` when the test client pack is on, then groups made with `include` (primitives, adapters), `configureOption` (Player Profile UUID is disabled), `listOption`, `listElement` (First Status Indicator edits `statusIndicators[0]`, First Shape edits `shapes[0]`), `mapPairsOption`, `dropdown` (Client Preferences), `nestedMap` and `nestedList`. |
+| Visual Settings           | `group("overlay_gate", ...)` and `nested("visualSettings")`      | Test Boolean Toggle again, the same option as in the Synced Config tab, then a nested object whose options use `@EnabledIf`: Enable HUD Overlay needs Test Boolean Toggle, and HUD Scale needs Enable HUD Overlay.                                                                                                                                                                       |
+| Enchantment Allowed Lists | `nestedMapLists("enchantmentRules", ...)`                        | One "Allowed with <enchantment>" list per enchantment of the game, then the keys of `enchantmentRules`. In 1.21.1, 1.21.3 and 26.3 the enchantments come from the world, so outside a world only the map keys are shown.                                                                                                                                                                 |
+| Custom Tooltips           | `group("tooltip_tools", ...)` and `nestedList("tooltipEntries")` | The Edit First Entry and Add Entry buttons, which open the Tooltip Entry screen (`editListElement`/`addListElement` with `livePreview`), and the tooltip entries, with S-Lib's own Add Entry under the list title and Remove Entry in each entry.                                                                                                                                        |
+| Hand-made                 | `category(HandMadeCategory::create)`                             | A YACL category built by hand, with two item dropdowns made with `ItemOrTagControllerBuilder`: Item Or Tag suggests tags, Item Only does not. Its values live in memory and reset when the game restarts.                                                                                                                                                                                |
+| Local Config              | `autoGenerate`                                                   | The local config, which never syncs.                                                                                                                                                                                                                                                                                                                                                     |
+| Inherited Config          | `category(inherited, "inherited", ...)` with `autoGenerate`      | A local config whose class extends another one: the options of the parent class come first.                                                                                                                                                                                                                                                                                              |
 
 ## Manual test checklist
 
@@ -66,15 +68,15 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
 
 ### 1. Loading and the server mixin
 
-- **Nodes:** all 6, plus `runServer` on `26.3-neoforge`.
+- **Nodes:** all 8, plus `runServer` on `26.3-neoforge`.
 - **Steps:** start the client and open a singleplayer world. Start the dedicated server of `26.3-neoforge`.
 - **Expected:** no crash, and the log has `s_lib_test_mod sees the level loading` when the world loads. The dedicated server starts without errors about client classes (tooltips, screens, the title screen mixin). At startup the log has neither `Synced config changed` nor `Local config changed`: each one only shows up after a change to that config is saved.
 
 ### 2. Config button
 
-- **Nodes:** all 6.
+- **Nodes:** all 8.
 - **Steps:** open Mod Menu (Fabric) or the Mods list (Forge, NeoForge) from the title screen and open the config of S-Lib Test Mod.
-- **Expected:** "S-Lib Test Mod Config" opens with the five tabs of the table above. On `1.21.1-fabric` and `1.21.1-neoforge`, scrolling the screen with the mouse wheel leaves no `Legacy list scrolled` line in the log.
+- **Expected:** "S-Lib Test Mod Config" opens with the seven tabs of the table above. On `1.21.1-fabric` and `1.21.1-neoforge`, scrolling the screen with the mouse wheel leaves no `Legacy list scrolled` line in the log. On `26.3-neoforge` the log has `YACL is loaded, so the conditional mixin applied` when the title screen opens, and the config screen opens without errors: S-Lib's YACL mixins and this mod's conditional mixin both depend on `isModLoadedAtLaunch`.
 
 ### 3. Without YACL
 
@@ -83,7 +85,7 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
   - Start the client with `-PnoYacl`.
   - Start it again without the flag.
 - **Expected:**
-  - With `-PnoYacl` the game starts with no crash, and the log never has `YACL is loaded, so the conditional mixin applied`. On Forge the Config button of the Mods list stays greyed out for the mod. Fabric runs also lose Mod Menu with the flag, so there is no button to check.
+  - With `-PnoYacl` the game reaches the title screen with no crash: registering the config screen without YACL does not close it. The log never has `YACL is loaded, so the conditional mixin applied`. On Forge the Config button of the Mods list stays greyed out for the mod. Fabric runs also lose Mod Menu with the flag, so there is no button to check.
   - Without the flag the log has `YACL is loaded, so the conditional mixin applied` each time the title screen opens.
 
 ### 4. Sliders and @Format
@@ -100,6 +102,7 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
   - Turn Test Boolean Toggle back on and turn off Enable HUD Overlay. HUD Scale is greyed out. Turn Enable HUD Overlay on again and Test Boolean Toggle off: HUD Scale stays greyed out, even though Enable HUD Overlay is on.
   - Test Enum Option starts at Option B, so Test Double is greyed out. Pick Option A or Option C: Test Double is available at once. Option B greys it out again.
   - With Test Boolean Toggle and Enable HUD Overlay on, change HUD Scale, then turn off Enable HUD Overlay before saving. HUD Scale goes back to its saved value. Save and reopen the screen: HUD Scale has the old value, and turning Enable HUD Overlay on does not bring the edit back.
+  - Turn Test Boolean Toggle off and save. Open Visual Settings: its first group, Overlay Gate, shows Test Boolean Toggle again. Turn it on there: Enable HUD Overlay becomes available at once. Turn Enable HUD Overlay on: HUD Scale becomes available. Open Synced Config: its Test Boolean Toggle shows on as well, and Save Changes is lit. Check it on `1.20.1-fabric` and `26.3-fabric`.
 
 ### 6. Item dropdown
 
@@ -109,7 +112,7 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
   - Without focus, an item shows its name and icon. `#minecraft:logs` in Item Blacklist shows in gold with no icon.
   - On `26.3-fabric`, opened from the title screen before entering any world, items show their name without an icon. Enter a world and reopen the screen: the icons are there.
   - A click opens the suggestion list and selects the text. Tab only selects the text; typing or Enter opens the list.
-  - In the list, Up, Down, and Tab move, and Enter or a click outside picks the entry.
+  - In the list, Up, Down, and Tab move, and Enter picks the highlighted entry. A click outside the list closes it and applies the typed text, not the highlighted entry.
   - Favorite Weapon suggests items only, no `#` tags.
   - Click checks on `26.3-fabric`, `26.3-neoforge` and `1.21.1-fabric`. The three nodes behave the same. Start each check with no field focused and Favorite Weapon showing Netherite Sword, and press Undo when done:
     - Click the text of Favorite Weapon once: the list opens and the whole text is selected. Type `diamond_sw`: every letter goes in and the list narrows to Diamond Sword.
@@ -123,9 +126,14 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
     - Change Test Text String to any other text, click its text, then click its reset button: it shows `Hello World!` again.
     - In Item Blacklist, click the text of `minecraft:tnt` once: the list opens and the text is selected. Type `sto`: every letter goes in and the list narrows. Enter picks the highlighted item.
     - Click the text of `minecraft:lava_bucket` twice: the list stays open and the caret moves. Type `x`: it goes in. Backspace deletes it.
-    - Click Client Preferences: its list opens. Click its text again: the list stays open. Click an entry: it is picked and the list closes.
+    - Click Client Preferences: its list opens. Click its text again: the list closes. Click it once more: the list opens again. Click an entry: it is picked and the list closes.
     - Click Client Preferences and pick an entry. Click it again and press Down, then Enter: the next entry is picked.
     - Open the list of Favorite Weapon and change the size of the game window: the list closes and the config screen fills the whole window. Do the same with the list of Client Preferences and with the color picker of Primary Color.
+    - Click the text of Favorite Weapon, type `minecraft:bow` and change the size of the game window: the list closes, Favorite Weapon shows Bow, and Save Changes lights up. Press Undo. Click the text of Test Text String, type any text and change the size of the window without leaving the field: the text stays, the caret leaves the field, and Save Changes lights up. Press Undo. Click the text again, type `minecraft:bow`, move the mouse to another row of the option list, and turn the mouse wheel until Favorite Weapon starts to leave the list at the top or the bottom: the suggestion list closes. Scroll back: Favorite Weapon shows Bow and Save Changes is lit. Press Undo.
+    - Click the text of Favorite Weapon, type `minecraft:stick` and press Escape: the list closes, the field still reads `minecraft:stick`, and Favorite Weapon does not switch to the suggestion that was highlighted. The button still reads Done, because Escape does not apply the text. Press Done without clicking anything else: the screen stays open and `favoriteWeapon` in `config.json5` is `minecraft:stick`.
+    - Click the text again, type `minecraft:apple` and click an empty part of the screen outside the list: the list closes, the caret leaves the field, Favorite Weapon shows Apple with its icon, and Save Changes lights up. Press Save Changes: `favoriteWeapon` is `minecraft:apple`, the typed text, not the highlighted suggestion.
+    - Right-click and middle-click the text of Favorite Weapon: the list does not open and no text is selected. Open the list with a left click and right-click a suggestion: nothing is picked. Enter and a left click on a suggestion still pick it. With the list open, right-click and middle-click the text of Favorite Weapon: the list stays open and the caret does not move.
+    - Repeat the last three checks on `1.20.1-fabric`.
 
 ### 7. Adapters
 
@@ -150,18 +158,19 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
   - In Synced Config, group "List Elements", change First Status Indicator to `gold`, and save. After reopening the screen, the first entry of Status Indicators has the same color, and so does the first `statusIndicators` entry in `config.json5`.
   - Change the first entry of Status Indicators and save. First Status Indicator follows it.
   - Change First Status Indicator and press its reset button: it goes back to `#55FF55`.
+  - Shapes lists `ROUND` and `SQUARE`, and First Shape shows `ROUND`: their enum has constants with a class body. Change First Shape to `SQUARE` and save: the first `shapes` entry in `config.json5` is `SQUARE`, and the first entry of Shapes follows it. Check it on `1.20.1-fabric` and `26.3-neoforge`.
 
 ### 9. Enchantment Allowed Lists
 
 - **Nodes:** `1.20.1-fabric`, `1.21.1-fabric` and `26.3-fabric` in a world; `1.21.1-neoforge` and `26.3-neoforge` from the title screen.
 - **Steps:** open the tab inside a world (Mods button of the pause menu), and on the other nodes from the title screen.
-- **Expected:** inside a world there is one "Allowed with <id>" list for each enchantment of the game, each one once. From the title screen in 1.21.1 and 26.3, the tab opens with no error and shows only `minecraft:mending` and `minecraft:sharpness`. In 1.20.1 it shows every enchantment from the title screen too. In `1.20.1-fabric`, press `+` on "Allowed with minecraft:mending": the new row is empty. Type `othermod:future_enchantment` in it. Press `+` again and type `Test test`: the capital T and the space do not go in, so the row reads `esttest`. Copy `mine craft:air` from anywhere and paste it into that row: nothing goes in. Press `+` once more, leave the row empty, and save. `allowed` of `minecraft:mending` in `config.json5` has `othermod:future_enchantment` and `minecraft:esttest`, without `minecraft:`, and after the save the empty row is gone. A `minecraft:` that an earlier run left in `config.json5` shows as `minecraft:`. On `26.3-fabric`, click the text of the first row of "Allowed with minecraft:mending", then click it again: typing a letter and Backspace both work, without pressing an arrow key first. Click it a third time: they still work.
+- **Expected:** inside a world there is one "Allowed with <id>" list for each enchantment of the game, each one once. From the title screen in 1.21.1, 1.21.3 and 26.3, the tab opens with no error and shows only `minecraft:mending` and `minecraft:sharpness`. In 1.20.1 it shows every enchantment from the title screen too. In `1.20.1-fabric`, press `+` on "Allowed with minecraft:mending": the new row is empty. Type `othermod:future_enchantment` in it. Press `+` again and type `Test test`: the capital T and the space do not go in, so the row reads `esttest`. Copy `mine craft:air` from anywhere and paste it into that row: nothing goes in. Press `+` once more, leave the row empty, and save. `allowed` of `minecraft:mending` in `config.json5` has `othermod:future_enchantment` and `minecraft:esttest`, without `minecraft:`, and after the save the empty row is gone. A `minecraft:` that an earlier run left in `config.json5` shows as `minecraft:`. On `26.3-fabric`, click the text of the first row of "Allowed with minecraft:mending", then click it again: typing a letter and Backspace both work, without pressing an arrow key first. Click it a third time: they still work.
 
 ### 10. Tooltip Entry screen
 
 - **Nodes:** `1.20.1-fabric` and `1.21.1-neoforge`, plus `1.20.1-forge` and `26.3-fabric` where a step says so.
 - **Steps and expected:**
-  - Start with the `config.json5` of the earlier runs. If its `allowed` and `restricted` lists only hold ids, it loads without `Using defaults for invalid values in config.json5`. If an earlier run saved text that is not an id there, such as `test test: id test`, that log line names it, and that list of the entry goes back to its default (`minecraft:infinity, minecraft:mending` for Allowed Enchantments, `minecraft:unbreaking` for Restricted Enchantments).
+  - Start with the `config.json5` of the earlier runs. If its `allowed` and `restricted` lists only hold ids, it loads without `Using defaults for invalid values in config.json5`. If an earlier run saved text that is not an id there, such as `test test: id test`, that log line names it by its path, such as `enchantmentRules.minecraft:mending.allowed[1]`, and only that id is dropped: the other ids of the list stay.
   - In Custom Tooltips, Edit First Entry opens "Tooltip Entry" with Comment / Label "Custom Legendary Item Tooltip". Each change logs `Previewing tooltip entry '<comment>'`. Save: the change is in `config.json5`, and back on the main screen the first entry shows it right away, without reopening the config screen.
   - In Custom Tooltips, Tooltip Text Lines of the first entry shows `Legendary Blade, Forged in dragon breath`, which is two lines, and its description says that commas separate the lines and double quotes keep a comma inside a line. Change it to `"Legendary Blade, Forged in dragon breath"` and save: that entry's `text` in `config.json5` has the single line `Legendary Blade, Forged in dragon breath`, and the field shows `"Legendary Blade, Forged in dragon breath"` again. Then type `"Legendary Blade` without the closing quote and save: the line does not change and the log shows `Ignoring list text`. Gradient Accent Colors of the same entry still separates its colors with plain commas.
   - In Synced Config, under "5. Unrestricted Enchanting Rules (@Nest Map)", open `minecraft:mending`: Allowed Enchantments shows `minecraft:infinity`, and its description says to separate the entries with commas. Change it to `minecraft:infinity, test test: id test, othermod:future_enchantment` and save: `allowed` of `minecraft:mending` in `config.json5` has `minecraft:infinity` and `othermod:future_enchantment`, the field shows `minecraft:infinity, othermod:future_enchantment`, and the log has `Ignoring invalid id 'test test: id test'`.
@@ -177,10 +186,13 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
   - In Synced Config, press Remove Entry at the end of `minecraft:sharpness` in Enchantment Rules and save: `enchantmentRules` in `config.json5` no longer has that key.
   - In Synced Config, under "5. Unrestricted Enchanting Rules (@Nest Map)", type `minecraft:fortune` in New Entry Key: Save stays off while you type. Press Add Entry below it. A `minecraft:fortune` entry appears first, since the map is sorted, the tab stays on Synced Config and Save is lit. Its Allowed Enchantments shows `minecraft:infinity, minecraft:mending`, and Restricted Enchantments shows `minecraft:unbreaking`. Press Undo: the entry is gone. Add it again and save: `enchantmentRules` in `config.json5` has `minecraft:fortune`, and Enchantment Allowed Lists shows "Allowed with minecraft:fortune".
   - Press Add Entry with New Entry Key empty, then with `minecraft:mending`. Nothing is added, and the log has `Key of a new 'enchantmentRules' entry must not be blank, got ''` and `Key of a new 'enchantmentRules' entry must not be in the map already, got 'minecraft:mending'`.
+  - Type `MINECRAFT:MENDING` in New Entry Key and press Add Entry. Nothing is added, and the log has `Key of a new 'enchantmentRules' entry must not differ only by case from 'minecraft:mending', got 'MINECRAFT:MENDING'`.
   - In Custom Tooltips, press the Add Entry under "6. Custom Tooltip Entries (@Nest List)", not the one in Tooltip Entry Tools. A collapsed `Custom Legendary Item Tooltip` entry appears at the end, numbered one after the last entry, the tab stays on Custom Tooltips and Save is lit. Press Undo: it is gone. Add it again and save: `tooltipEntries` in `config.json5` has one more entry, with the comment `Custom Legendary Item Tooltip`.
   - Repeat the three Add Entry checks above on `1.20.1-forge` and `26.3-fabric`.
   - Use the Add Entry in Tooltip Entry Tools and save there, go back and press Undo: the added entry stays, since it was saved in its own screen.
   - Repeat the Add Entry and Remove Entry checks on `1.20.1-forge` and `26.3-fabric`.
+  - In Custom Tooltips, press the Add Entry under "6. Custom Tooltip Entries (@Nest List)", open the new entry, move Background Box Opacity to another value and press the reset button of that field: it goes back to 240, the default of a new entry. Press Undo.
+  - Keep a copy of `config.json5`. With nothing pending, press Remove Entry on the second entry, press the Add Entry under the list title twice, and save. Then press Reset: Custom Tooltips shows the two default entries again (`Custom Legendary Item Tooltip` and `Datapack tag test`), the tab stays on Custom Tooltips and Save Changes is lit. Enchantment Rules in Synced Config shows its two default keys, and Enchantment Allowed Lists follows them. If test 16 changed Item Or Tag or Item Only in Hand-made, a category built by hand, they show `minecraft:diamond` and `minecraft:stick` again. Press Undo: the saved entries are back. Press Reset again and save: `tooltipEntries` in `config.json5` has the two default entries. Reset also puts every other option back to its default, so put the copy of `config.json5` back afterward.
   - Remove every entry with Remove Entry and save. Custom Tooltips shows "No entries", and Edit First Entry is greyed out right away, without reopening the config screen. The Add Entry under "6. Custom Tooltip Entries (@Nest List)" is still there above "No entries"; press it and `#1: Custom Legendary Item Tooltip` appears. Delete `config.json5` afterward to get the default entries back for the next test.
 
 ### 11. Tooltips
@@ -201,7 +213,7 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
 - **Nodes:** `1.21.1-neoforge` or `26.3-neoforge`, set up as in [Dedicated server](#dedicated-server). Run the `op` and `deop` steps on both, since each one hooks a different `PlayerList` method.
 - **Steps and expected:**
   - Start the client first and note Test Integer. Then set `testInt` to 42 in `run/<node>/config/s-lib_test_mod/config.json5` and start the server. The client does not read the file again, so the two sides hold different values.
-  - Join the server. Synced Config shows Test Integer 42. If Test Integer was 50 before joining, the client log has a single `Synced config changed` line on join, with `testInt 42`. Leave: it shows the old value again, and the file still has 42.
+  - Join the server. Synced Config shows Test Integer 42. If every option that the server controls (the ones greyed out without OP) was at its default before joining, the client log has a single `Synced config changed` line on join, with `testInt 42`. Otherwise it has two: the first with the default values, which the client uses until the server config arrives, and the second with `testInt 42`. Leave: it shows the old value again, and the file still has 42.
   - Without OP, the Synced Config options are greyed out, and their description ends with "Warning: This server does not let you edit this." Client Preferences, Server Informed Int, Local Client Toggle, Local Double, and the Custom Tooltips entries stay editable.
   - On join, the server log has `<player> sent clientPreferences 'high_performance' and serverInformedInt 100`. Change Server Informed Int and save: the line comes again with the new value.
   - Still without OP and with nothing pending, press Reset: Test Integer keeps 42 and stays greyed out, and Server Informed Int goes back to 100. Save: the client log has `Synced config changed: testInt 42`, and the server log has `<player> sent clientPreferences 'high_performance' and serverInformedInt 100`. Leave the screen and open it again: Test Integer still shows 42.
@@ -213,6 +225,8 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
   - In a singleplayer world opened to LAN (Esc, Open to LAN), the host can edit every Synced Config option, with no warning.
   - On `26.3-fabric` and `1.21.1-fabric`, open a world to LAN with commands allowed, join it from a second client with another player name, and open Synced Config on both. Change Test Integer on the second client and save: the host's screen shows the new value within a moment, without leaving the screen. Any pending change on the host stays pending.
   - On `26.3-fabric` or `26.3-neoforge`, in a singleplayer world with Allow Cheats on: Esc, World Options..., set Multiplayer to LAN and press Apply Changes. Join it from a second client with another player name and open Synced Config there: its options are greyed out with the warning. On the host, open World Options..., turn Command Access on and press Apply Changes: the guest's screen reloads at once and its Synced Config options become editable. Turn Command Access off and apply: they are greyed out with the warning again. Turn Allow Cheats off and apply: the guest's options stay greyed out, and the host's log has no error.
+  - On `1.21.1-neoforge`, join the dedicated server with a vanilla 1.21.1 client and with a development client. With OP on the development client, change Test Integer and save: the development client shows the new value, the vanilla client stays connected, and the server log has no `UnsupportedOperationException`. If the server refuses the vanilla client, its message names the channel that needs the mod: it must not be `s_lib:network`.
+  - Join a vanilla 1.21.1 server, with no mods, from the `1.21.1-neoforge` development client: the client enters with no error. In Synced Config the server options are greyed out, and their description ends with "Warning: This server does not have the mod, so it uses the default value."
 
 ### 13. Text in the config file
 
@@ -221,12 +235,138 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
   - Close the game, rename `testString` to `legacyString` in `config.json5`, give it the value `Old value`, and start the game. Test Text String shows `Old value`, and the file has `testString` again, with no `legacyString`.
   - Set Test Text String to the Spanish word for "year" (a, n with tilde, o), paste a grinning face emoji after it, and save. In `config.json5`, `testString` shows the n with tilde and the emoji as typed, with no `\u` escapes. The field may draw the emoji as a box. Restart the game: Test Text String shows the same text.
   - Add the entry `"say \"hi\"": Hello` to Translation Aliases and save. `translationAliases` in `config.json5` has the line `"say \"hi\"": "Hello"`. Restart the game: the log has no `is not valid JSON5` line, and Translation Aliases still has the entry. Remove it and save.
+  - Close the game, rename `testInt` to `TESTINT` in `config.json5`, give it the value 7 and start the game. Test Integer shows 7, the file has `"testInt": 7` and no `TESTINT`, and there is no new backup file.
+  - Close the game. In `config.json5`, set `testEnum` to `"OPTION_Z"`, `chatHighlightColor` to `000080` without quotes and `playerProfileId` to `null`, and add `"OPTION_Z": 9` to `enumWeights`. Start the game: the log has `Using defaults for invalid values in config.json5` and names the four values, and a new `config_backup_<date>.json5` holds the file as you wrote it. Test Enum Option shows Option B, Chat Highlight TextColor shows `gold`, Player Profile UUID ends in `0001`, and `enumWeights` in `config.json5` keeps its other keys without `OPTION_Z`. `TestModConfigLoadTest` checks the same values without the game.
 
 ### 14. Run folder per node
 
 - **Nodes:** two of them, for example `1.20.1-fabric` and `1.21.1-neoforge`.
 - **Steps:** run both clients and change a value in each one.
 - **Expected:** each node has its own `run/<node>` with its own `config/s-lib_test_mod/`, logs and saves, and a change in one node does not show up in the other.
+
+### 15. The host informs the server
+
+- **Nodes:** `1.20.1-fabric`, `1.21.1-neoforge` and `26.3-fabric`.
+- **Steps:** start the client and open a singleplayer world without changing any option. Then change Client Preferences in Synced Config and save.
+- **Expected:** right after joining, the log has `<player> sent clientPreferences '<value>' and serverInformedInt <n>` once, with no option changed. Saving the new Client Preferences logs the line again with the new value.
+
+### 16. Hand-made category
+
+- **Nodes:** `1.20.1-fabric`, `1.21.1-neoforge` and `26.3-fabric`.
+- **Steps and expected:**
+  - Open the Hand-made tab. Item Or Tag shows `minecraft:diamond` and Item Only shows `minecraft:stick`.
+  - In Item Or Tag type `log`: the suggestions include tags such as `#minecraft:logs`. In Item Only type `log`: the suggestions have item ids only, with no `#` entry, no `*` and no `minecraft:*`.
+  - Pick `#minecraft:logs` in Item Or Tag and save. The log has `Hand-made category saved itemOrTag '#minecraft:logs'` once.
+  - Close the screen, open it three more times and save a new value each time. Each save logs the line once, never two or more.
+  - Change Item Only and press Undo: the field goes back to its saved value and nothing is logged. Change it again and press Save: the line is logged once.
+
+### 17. Weapon stats
+
+- **Nodes:** `1.20.1-fabric`, `1.21.1-neoforge` and `26.3-fabric`, in a world with cheats on.
+- **Steps:** hover a diamond sword, a netherite axe and a trident (and a mace on 1.21.1, 1.21.3 and 26.3). Then hold the diamond sword, run `/enchant @s minecraft:sharpness 5` and hover it again.
+- **Expected:**
+  - Each weapon has a last line `S-Lib: <damage> attack damage, <speed> attack speed`, with the same numbers as the vanilla "When in Main Hand" lines (S-Lib shows one decimal: `7.0` for vanilla's `7`). A diamond sword shows `7.0` and `1.6`.
+  - With Sharpness V, on `1.20.1-fabric` both vanilla and S-Lib show 10. On 1.21.1, 1.21.3 and 26.3 both still show 7: from 1.21 the Sharpness bonus is not part of the tooltip.
+  - Items that are not weapons, such as a stick, have no S-Lib line.
+
+### 18. Key mapping
+
+- **Nodes:** all 8.
+- **Steps:** open Options, Controls, Key Binds, and look in the Miscellaneous category.
+- **Expected:** "S-Lib Test Ping" is listed, unbound, and can be bound to a key. On Forge and NeoForge the game starts with no `IllegalStateException` about key mappings.
+
+### 19. Inherited config
+
+- **Nodes:** `1.20.1-fabric`.
+- **Steps:** start the client once, then open `run/1.20.1-fabric/config/s-lib_test_mod/config_inherited.json5` and the Inherited Config tab.
+- **Expected:** both list `upperLevel`, then `upperFlag`, then `childValue`: the options of the parent class come first, even though `childValue` sorts first by name.
+
+### 20. Bad elements in nested lists
+
+- **Nodes:** `1.20.1-fabric`.
+- **Steps:** close the game. In `run/1.20.1-fabric/config/s-lib_test_mod/config.json5`, set `allowed` of `minecraft:mending` under `enchantmentRules` to `["minecraft:infinity", "Not An Id"]`, and add `"not a color"` at the end of `textColors` of the first entry of `tooltipEntries`. Start the client.
+- **Expected:** the log has `Using defaults for invalid values in config.json5` with `enchantmentRules.minecraft:mending.allowed[1]` and `tooltipEntries[0].textColors[1]`, and a new `config_backup_<date>.json5` holds the file as you wrote it. In `config.json5`, `allowed` of `minecraft:mending` is `minecraft:infinity` alone, and `textColors` of the first entry keeps its other colors. In Synced Config, under "5. Unrestricted Enchanting Rules (@Nest Map)", Allowed Enchantments of `minecraft:mending` shows `minecraft:infinity`.
+
+### 21. MixinExtras on every loader
+
+- **Nodes:** all, `1.20.1-forge` first.
+- **Steps:** start the client and open a singleplayer world.
+- **Expected:** the game starts with no mixin errors, and the log has `MixinExtras wrapped initServer, started: true` when the world opens. On `1.20.1-forge`, MixinExtras comes from the S-Lib jar: a `ClassNotFoundException` for `com.llamalad7.mixinextras` means the development run does not load the jars nested in S-Lib.
+
+### 22. Minecraft 1.21.2 and 1.21.3
+
+- **Nodes:** `1.21.3-fabric` and `1.21.3-neoforge`, which run Minecraft 1.21.3, and a Minecraft 1.21.2 instance of each loader for the last two steps.
+- **Steps and expected:**
+  - Start the client: it reaches the title screen. Open the config screen: the seven tabs open, and Synced Config starts with `Client pack: loaded`.
+  - Open Options, Resource Packs: `S-Lib Test Pack` is in the Selected column and cannot be moved or removed.
+  - Press F3+T and open the config screen again: the label still reads `Client pack: loaded`.
+  - Change Test Integer and press Save Changes, then change it again and press Undo: the screen rebuilds both times with no error, and keeps the tab and the scroll.
+  - Build the jars with `./gradlew :1.21.3-fabric:build :1.21.3-neoforge:build`. Put the test mod jar and the S-Lib jar of the same node (`versions/1.21.3-<loader>/build/libs` in the S-Lib repository) in a Minecraft 1.21.2 instance, with YACL and, on Fabric, Fabric API and Mod Menu for 1.21.2: the game starts and the first two checks pass there too.
+  - In a Minecraft 1.21.3 instance, use the S-Lib jar of the `1.21.4` node instead: the loader refuses to start and names the Minecraft version that jar needs.
+
+### 23. YACL below the minimum
+
+- **Nodes:** `1.21.1-fabric` and `1.21.1-neoforge`, and a Minecraft 26.1 instance of each loader. The 26.3 nodes cannot run this test: no YACL older than 3.9.4 was built for 26.3.
+- **Steps:**
+  - On the 1.21.1 nodes, set the `deps.yacl` of 1.21.1 in `stonecutter.properties.toml` to a YACL older than 3.8.0 (a 3.7.x build) and start the client. On `1.21.1-fabric`, start the dedicated server too. Put the line back afterward.
+  - Put the S-Lib jar of the `26.1` node (`versions/26.1-<loader>/build/libs` in the S-Lib repository) and YACL 3.9.3 in a Minecraft 26.1 instance, with Fabric API on Fabric, and start the game.
+- **Expected:** the loader stops before the title screen with a message that names YACL and the version S-Lib needs. It is not a crash with `NoSuchMethodError`. The Fabric dedicated server stops the same way, because YACL loads on both sides. On 1.21.1, with the original line the game starts, and with `-PnoYacl` it starts too. On 26.1, with YACL 3.9.7 in place of 3.9.3 the game starts, and with no YACL jar it starts too.
+
+### 24. Search and collapsed groups after Save and Undo
+
+- **Nodes:** `1.20.1-fabric`, `1.20.1-forge`, `1.21.1-fabric` and `26.3-fabric`.
+- **Steps and expected:**
+  - Type `color` in the search box of Synced Config and scroll down. Change an option and press Save Changes, then change another one and press Undo: the search text, the scroll and the open groups stay after both, and no entry of a list or a map shows up without its group title.
+  - On `26.3-fabric`, with `color` typed in Synced Config, open Local Config: its search box shows `color` too and its list is filtered. Change an option and press Save Changes, then change it again and press Undo: every tab still shows `color` and is filtered by it.
+  - On `1.20.1-fabric` and `1.20.1-forge`, type `test` in the search box of Synced Config, so several groups match, and collapse one of them: it disappears, as YACL does during a search. Change an option of another group and press Undo, then change it again and press Save Changes: the collapsed group stays hidden both times and the other groups stay as they were. Clear the search: every group shows, expanded.
+
+### 25. A save that fails
+
+- **Nodes:** `1.20.1-fabric` on Windows, from the title screen.
+- **Steps:** open the config screen and change Test Integer. Without closing the game, mark `run/1.20.1-fabric/config/s-lib_test_mod/config.json5` as read-only (file properties, or `attrib +R`) and press Save Changes. Then clear the read-only mark and press Save Changes again.
+- **Expected:** after the first Save the screen stays open, Test Integer still shows the new value and Save Changes is still lit. The log has `Kept the screen changes of` and no `Synced config changed` line, and the file has the old value. After the second Save the file has the new value and the log has one `Synced config changed` line.
+
+### 26. Pattern without an inline form
+
+- **Nodes:** `1.20.1-fabric` and `26.3-neoforge`.
+- **Steps:** in Synced Config, group "2. Built-in Type Adapters", look at Literal Filter. Change another option and save. Then press Reset and save.
+- **Expected:** the screen opens with no error. Literal Filter is greyed out, shows `minecraft:stone.bricks`, and its description ends with "Warning: This pattern uses LITERAL. Edit it in the config file." `literalFilter` in `config.json5` keeps its pattern and its flag after both saves.
+
+### 27. Select dropdown and color field clicks
+
+- **Nodes:** `1.20.1-fabric`, `1.21.1-fabric` and `26.3-fabric`.
+- **Steps and expected:**
+  - Set Client Preferences to `balanced` and save. Click it: the list opens with `balanced` highlighted, not the first entry.
+  - With the list open, click the field again: the list closes and the value is still `balanced`. Open it and press Escape, then open it and click outside the list: the value is still `balanced` both times.
+  - Right-click and middle-click Client Preferences: the list does not open. Open it with a left click and right-click an entry: nothing is picked. A left click, Enter or Space on an entry picks it. With the list open, right-click and middle-click the field: the list stays open and the value does not change.
+  - Right-click and middle-click the text and the color square of Primary Color: the caret does not move and the color picker does not open. A left click still does both. With the picker open, right-click outside it: the picker closes.
+
+### 28. LAN guests and joining a server on Fabric
+
+- **Nodes:** `1.20.1-fabric`, `1.21.1-fabric` and `26.3-fabric`.
+- **Steps and expected:**
+  - Open a world to LAN with cheats allowed and join it from a second client with another player name. On the guest, change Test Integer and save: the host and any other guest show the new value, the host's `config.json5` has it, and no log has a threading error such as `ConcurrentModificationException`.
+  - Start the dedicated server of the node, set up as in [Dedicated server](#dedicated-server), and join it: Synced Config shows the server's values, and no option shows "This server does not have the mod". Leave and join again: the same.
+
+### 29. Number fields keep their decimals
+
+- **Nodes:** `1.20.1-fabric`, `1.21.1-fabric` and `26.3-fabric`.
+- **Steps:** check that `preciseDouble` is `0.12345` in `config.json5`. Open the config screen, which starts on Synced Config, and open Local Config from the tab bar without clicking any option first. Press Done. Open the screen again, open Local Config the same way, change Test Integer there and press Save Changes.
+- **Expected:** Done closes the screen, because Save Changes was never lit. After the save, `preciseDouble` in `config.json5` is still `0.12345`. On the screen Precise Double reads `0.12345`, with and without focus.
+- **Clicks on other options:** on the same nodes, open the config screen. In Synced Config, click Precise Double, then click Test Integer, then click an empty part of the option list, then open Local Config and come back: Precise Double still reads `0.12345`, Save Changes is never lit, and Done closes the screen.
+- **A number typed and not left:** on the same nodes, open the config screen. In Synced Config, click Precise Double, press Ctrl+A, type `0.54321` and, without pressing Enter or clicking anything else, press Done. The screen stays open, `preciseDouble` in `config.json5` is `0.54321`, and Precise Double reads `0.54321`. Type `0.12345` the same way and press Done to put the value back. Press Done once more: the screen closes, and `preciseDouble` is still `0.12345`.
+
+### 30. Map keys that differ only by case
+
+- **Nodes:** `1.20.1-fabric`, from the title screen.
+- **Steps:** in Synced Config, add the entry `GUI.confirm: Twin` to Translation Aliases, which already has `gui.confirm`, and press Save Changes. Then remove that entry and press Save Changes again.
+- **Expected:** the first Save does not close the game. The screen keeps the change pending with Save Changes lit, the log has `Kept the screen changes of` with `has keys that differ only by case` and both keys, and `config.json5` does not change. After the entry is removed, Save Changes works and goes dark.
+
+### 31. Client pack
+
+- **Nodes:** `1.20.1-fabric`, `1.20.1-forge`, `26.3-fabric` and `26.3-neoforge`.
+- **Steps:** open the config screen from the title screen. Open Options, Resource Packs. Press F3+T and open the config screen again.
+- **Expected:** Synced Config starts with the label `Client pack: loaded`; without the pack it would read `Client pack: not loaded`. `S-Lib Test Pack` is in the Selected column once, and it cannot be moved or removed. After F3+T the label still reads `Client pack: loaded`.
 
 ## License
 
