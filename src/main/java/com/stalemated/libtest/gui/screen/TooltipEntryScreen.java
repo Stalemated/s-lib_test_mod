@@ -12,6 +12,8 @@ import net.minecraft.network.chat.Component;
 import java.util.List;
 
 public final class TooltipEntryScreen {
+    private static final int CROSSHAIR_ARM = 8;
+
     private TooltipEntryScreen() {
     }
 
@@ -31,6 +33,11 @@ public final class TooltipEntryScreen {
     static YaclScreenBuilder builder(Screen parent, ConfigManager<DummyTooltipEntry> manager, DummyTooltipEntry preview) {
         return YaclScreenBuilder.create(parent, Component.translatable("s_lib_test_mod.tooltip_entry.title"), SLibTestMod.MOD_ID)
                 .livePreview(manager, preview, entry -> SLibTestMod.LOGGER.info("Previewing tooltip entry '{}'", entry.comment))
+                .onRender((graphics, mouseX, mouseY, partialTick) -> {
+                    int accent = preview.color.getRGB();
+                    graphics.fill(mouseX - CROSSHAIR_ARM, mouseY, mouseX + CROSSHAIR_ARM + 1, mouseY + 1, accent);
+                    graphics.fill(mouseX, mouseY - CROSSHAIR_ARM, mouseX + 1, mouseY + CROSSHAIR_ARM + 1, accent);
+                })
                 .category(manager, "tooltip_entry", YaclCategoryBuilder::autoGenerate);
     }
 
