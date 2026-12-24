@@ -12,6 +12,7 @@ import com.stalemated.lib.config.annotation.Sync;
 import com.stalemated.lib.config.annotation.Title;
 import com.stalemated.lib.config.network.SyncMode;
 import com.stalemated.lib.util.ResourceIds;
+import com.stalemated.lib.util.math.Easing;
 import com.stalemated.libtest.config.nested.CategorySettings;
 import com.stalemated.libtest.config.nested.DummyEnchantmentRules;
 import com.stalemated.libtest.config.nested.DummyTooltipEntry;
@@ -62,6 +63,12 @@ public class TestModConfigLocal {
 
     @Comment("Enum option (serialized by name: OPTION_A, OPTION_B, OPTION_C)")
     public TestEnum testEnum = TestEnum.OPTION_B;
+
+    @Comment("Animation curve named by S-Lib through @SharedEnumNames (LINEAR, EASE_IN_SINE, ... EASE_IN_OUT_EXPO)")
+    public Easing fadeCurve = Easing.EASE_OUT_CUBIC;
+
+    @Comment("Animation curve whose LINEAR name comes from this mod's lang file; S-Lib names the others")
+    public Easing slideCurve = Easing.LINEAR;
 
     @Comment("Ignored field demonstrating @Ignore (excluded from serialization, disk, and network)")
     @Ignore
