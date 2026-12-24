@@ -16,7 +16,7 @@ Built on [Stalemated's Stonecutter template](https://github.com/Stalemated/templ
 ## Requirements
 
 - JDK 25 to run Gradle.
-- S-Lib in your mavenLocal, because `gradle.properties` sets `slibLocal=true`. Publish it first with `./gradlew publishToMavenLocal` in the S-Lib repository.
+- Nothing else for S-Lib: it comes from the Modrinth maven, because `gradle.properties` sets `slibLocal=false`. To try a development build of S-Lib, publish it with `./gradlew publishToMavenLocal` in the S-Lib repository, set `deps.slib` to its version and set `slibLocal=true`.
 
 ## Running
 
@@ -56,7 +56,7 @@ The config screen is "S-Lib Test Mod Config".
 |---------------------------|------------------------------------------------------------------|------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
 | Synced Config             | `category(synced, "synced", ...)`                                | A label that reads `Client pack: loaded` when the test client pack is on, then groups made with `include` (primitives, adapters), `configureOption` (Player Profile UUID is disabled), `listOption`, `listElement` (First Status Indicator edits `statusIndicators[0]`, First Shape edits `shapes[0]`), `mapPairsOption`, `dropdown` (Client Preferences), `nestedMap` and `nestedList`. |
 | Visual Settings           | `group("overlay_gate", ...)` and `nested("visualSettings")`      | Test Boolean Toggle again, the same option as in the Synced Config tab, then a nested object whose options use `@EnabledIf`: Enable HUD Overlay needs Test Boolean Toggle, and HUD Scale needs Enable HUD Overlay.                                                                                                                                                                       |
-| Enchantment Allowed Lists | `nestedMapLists("enchantmentRules", ...)`                        | One "Allowed with <enchantment>" list per enchantment of the game, then the keys of `enchantmentRules`. In 1.21.1, 1.21.3 and 26.3 the enchantments come from the world, so outside a world only the map keys are shown.                                                                                                                                                                 |
+| Enchantment Allowed Lists | `nestedMapLists("enchantmentRules", ...)`                        | One "Allowed with <enchantment>" list per enchantment of the game, then the keys of `enchantmentRules`. In 1.21.1, 1.21.3, 26.3 and 26.4 the enchantments come from the world, so outside a world only the map keys are shown.                                                                                                                                                           |
 | Custom Tooltips           | `group("tooltip_tools", ...)` and `nestedList("tooltipEntries")` | The Edit First Entry and Add Entry buttons, which open the Tooltip Entry screen (`editListElement`/`addListElement` with `livePreview` and `onRender`), and the tooltip entries, with S-Lib's own Add Entry under the list title and Remove Entry in each entry.                                                                                                                         |
 | Hand-made                 | `category(HandMadeCategory::create)`                             | A YACL category built by hand, with two item dropdowns made with `ItemOrTagControllerBuilder`: Item Or Tag suggests tags, Item Only does not. Its values live in memory and reset when the game restarts.                                                                                                                                                                                |
 | Local Config              | `autoGenerate`                                                   | The local config, which never syncs.                                                                                                                                                                                                                                                                                                                                                     |
@@ -68,13 +68,13 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
 
 ### 1. Loading and the server mixin
 
-- **Nodes:** all 8, plus `runServer` on `26.3-neoforge`.
+- **Nodes:** all 10, plus `runServer` on `26.3-neoforge`.
 - **Steps:** start the client and open a singleplayer world. Start the dedicated server of `26.3-neoforge`.
 - **Expected:** no crash, and the log has `s_lib_test_mod sees the level loading` when the world loads. The dedicated server starts without errors about client classes (tooltips, screens, the title screen mixin). At startup the log has neither `Synced config changed` nor `Local config changed`: each one only shows up after a change to that config is saved.
 
 ### 2. Config button
 
-- **Nodes:** all 8.
+- **Nodes:** all 10.
 - **Steps:** open Mod Menu (Fabric) or the Mods list (Forge, NeoForge) from the title screen and open the config of S-Lib Test Mod.
 - **Expected:** "S-Lib Test Mod Config" opens with the seven tabs of the table above. On `1.21.1-fabric` and `1.21.1-neoforge`, scrolling the screen with the mouse wheel leaves no `Legacy list scrolled` line in the log. On `26.3-neoforge` the log has `YACL is loaded, so the conditional mixin applied` when the title screen opens, and the config screen opens without errors: S-Lib's YACL mixins and this mod's conditional mixin both depend on `isModLoadedAtLaunch`.
 
@@ -158,13 +158,13 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
   - In Synced Config, group "List Elements", change First Status Indicator to `gold`, and save. After reopening the screen, the first entry of Status Indicators has the same color, and so does the first `statusIndicators` entry in `config.json5`.
   - Change the first entry of Status Indicators and save. First Status Indicator follows it.
   - Change First Status Indicator and press its reset button: it goes back to `#55FF55`.
-  - Shapes lists `ROUND` and `SQUARE`, and First Shape shows `ROUND`: their enum has constants with a class body. Change First Shape to `SQUARE` and save: the first `shapes` entry in `config.json5` is `SQUARE`, and the first entry of Shapes follows it. Check it on `1.20.1-fabric` and `26.3-neoforge`.
+  - Shapes lists Round and Square, and First Shape shows Round: their enum has constants with a class body, and `@SharedEnumNames` gives both options the same names. Change First Shape to Square and save: the first `shapes` entry in `config.json5` is `SQUARE`, and the first entry of Shapes follows it. Check it on `1.20.1-fabric` and `26.3-neoforge`.
 
 ### 9. Enchantment Allowed Lists
 
 - **Nodes:** `1.20.1-fabric`, `1.21.1-fabric` and `26.3-fabric` in a world; `1.21.1-neoforge` and `26.3-neoforge` from the title screen.
 - **Steps:** open the tab inside a world (Mods button of the pause menu), and on the other nodes from the title screen.
-- **Expected:** inside a world there is one "Allowed with <id>" list for each enchantment of the game, each one once. From the title screen in 1.21.1, 1.21.3 and 26.3, the tab opens with no error and shows only `minecraft:mending` and `minecraft:sharpness`. In 1.20.1 it shows every enchantment from the title screen too. In `1.20.1-fabric`, press `+` on "Allowed with minecraft:mending": the new row is empty. Type `othermod:future_enchantment` in it. Press `+` again and type `Test test`: the capital T and the space do not go in, so the row reads `esttest`. Copy `mine craft:air` from anywhere and paste it into that row: nothing goes in. Press `+` once more, leave the row empty, and save. `allowed` of `minecraft:mending` in `config.json5` has `othermod:future_enchantment` and `minecraft:esttest`, without `minecraft:`, and after the save the empty row is gone. A `minecraft:` that an earlier run left in `config.json5` shows as `minecraft:`. On `26.3-fabric`, click the text of the first row of "Allowed with minecraft:mending", then click it again: typing a letter and Backspace both work, without pressing an arrow key first. Click it a third time: they still work.
+- **Expected:** inside a world there is one "Allowed with <id>" list for each enchantment of the game, each one once. From the title screen in 1.21.1, 1.21.3, 26.3 and 26.4, the tab opens with no error and shows only `minecraft:mending` and `minecraft:sharpness`. In 1.20.1 it shows every enchantment from the title screen too. In `1.20.1-fabric`, press `+` on "Allowed with minecraft:mending": the new row is empty. Type `othermod:future_enchantment` in it. Press `+` again and type `Test test`: the capital T and the space do not go in, so the row reads `esttest`. Copy `mine craft:air` from anywhere and paste it into that row: nothing goes in. Press `+` once more, leave the row empty, and save. `allowed` of `minecraft:mending` in `config.json5` has `othermod:future_enchantment` and `minecraft:esttest`, without `minecraft:`, and after the save the empty row is gone. A `minecraft:` that an earlier run left in `config.json5` shows as `minecraft:`. On `26.3-fabric`, click the text of the first row of "Allowed with minecraft:mending", then click it again: typing a letter and Backspace both work, without pressing an arrow key first. Click it a third time: they still work.
 
 ### 10. Tooltip Entry screen
 
@@ -203,7 +203,7 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
   - In the first entry, set Tooltip Position to TOP, turn on Italic Font and change Border Accent Color, then save. The lines move right under the item name, turn italic, and take the new color, with no restart.
   - Set Target of the first entry to `minecraft:diamond_*` and save. The log has `Skipping tooltip entry '<comment>': 'minecraft:diamond_*' is not a valid target`, and the game keeps running. Set it back to `minecraft:diamond_sword`.
   - Create a world with cheats on, then the data pack `run/<node>/saves/<world>/datapacks/tooltip_test/`:
-     - `pack.mcmeta`: `{"pack": {"description": "Tooltip test", "pack_format": 15}}` in 1.20.1, `"pack_format": 48` in 1.21.1, and `{"pack": {"description": "Tooltip test", "min_format": 121, "max_format": 121}}` in 26.3.
+     - `pack.mcmeta`: `{"pack": {"description": "Tooltip test", "pack_format": 15}}` in 1.20.1, `"pack_format": 48` in 1.21.1, and `{"pack": {"description": "Tooltip test", "min_format": 121, "max_format": 121}}` in 26.3, and the same with 129 in place of 121 in 26.4.
      - The tag: `data/s_lib_test_mod/tags/items/tooltip_targets.json` in 1.20.1, `data/s_lib_test_mod/tags/item/tooltip_targets.json` from 1.21 on, with `{"values": ["minecraft:stick"]}`.
   - Run `/reload`. A stick shows "Tagged by a datapack", from the entry with target `regex:#s_lib_test_mod:tooltip_.*`.
   - Change the tag to `minecraft:apple` and run `/reload`. The apple shows the line and the stick no longer does.
@@ -263,15 +263,15 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
 ### 17. Weapon stats
 
 - **Nodes:** `1.20.1-fabric`, `1.21.1-neoforge` and `26.3-fabric`, in a world with cheats on.
-- **Steps:** hover a diamond sword, a netherite axe and a trident (and a mace on 1.21.1, 1.21.3 and 26.3). Then hold the diamond sword, run `/enchant @s minecraft:sharpness 5` and hover it again.
+- **Steps:** hover a diamond sword, a netherite axe and a trident (and a mace on 1.21.1, 1.21.3, 26.3 and 26.4). Then hold the diamond sword, run `/enchant @s minecraft:sharpness 5` and hover it again.
 - **Expected:**
   - Each weapon has a last line `S-Lib: <damage> attack damage, <speed> attack speed`, with the same numbers as the vanilla "When in Main Hand" lines (S-Lib shows one decimal: `7.0` for vanilla's `7`). A diamond sword shows `7.0` and `1.6`.
-  - With Sharpness V, on `1.20.1-fabric` both vanilla and S-Lib show 10. On 1.21.1, 1.21.3 and 26.3 both still show 7: from 1.21 the Sharpness bonus is not part of the tooltip.
+  - With Sharpness V, on `1.20.1-fabric` both vanilla and S-Lib show 10. On 1.21.1, 1.21.3, 26.3 and 26.4 both still show 7: from 1.21 the Sharpness bonus is not part of the tooltip.
   - Items that are not weapons, such as a stick, have no S-Lib line.
 
 ### 18. Key mapping
 
-- **Nodes:** all 8.
+- **Nodes:** all 10.
 - **Steps:** open Options, Controls, Key Binds, and look in the Miscellaneous category.
 - **Expected:** "S-Lib Test Ping" is listed, unbound, and can be bound to a key. On Forge and NeoForge the game starts with no `IllegalStateException` about key mappings.
 
@@ -370,13 +370,32 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
 
 ### 32. Drawing on top of the screen
 
-- **Nodes:** `1.20.1-fabric`, `1.21.1-neoforge`, `26.3-fabric` and `26.3-neoforge`.
+- **Nodes:** `1.20.1-fabric`, `1.21.1-neoforge`, `26.3-fabric`, `26.3-neoforge`, `26.4-fabric` and `26.4-neoforge`.
 - **Steps and expected:**
   - In Custom Tooltips, press Edit First Entry and move the mouse over the Tooltip Entry screen: a crosshair in the color of Border Accent Color follows the mouse, on top of the options.
   - Type `#55FF55` in Border Accent Color: the crosshair turns green before saving. Press Undo: it goes back to the saved color.
   - Open the color picker of Border Accent Color, then close it and open the suggestion list of Target: while either one is open there is no crosshair, not even in the top left corner. Close it: the crosshair is at the mouse again.
   - Leave the mouse still and move between the options with Tab: the crosshair stays at the mouse.
   - Change Comment / Label and save, then change the size of the game window: the crosshair still follows the mouse after both. Go back to the main screen: it has no crosshair.
+
+### 33. Minecraft 26.4 and 26.4.1
+
+- **Nodes:** `26.4-fabric` and `26.4-neoforge`, which run Minecraft 26.4, and a Minecraft 26.4.1 instance of each loader for the last step.
+- **Steps and expected:**
+  - On both nodes, run the checks of sections 6, 7, 10, 11, 17, 24, 27, 29 and 31 that name `26.3-fabric` or `26.3-neoforge`: each one gives the same result as on 26.3. Sections 1, 2, 18, 21 and 32 already name the 26.4 nodes.
+  - Run section 12 on `26.4-neoforge` with its dedicated server, and section 28 on `26.4-fabric`. 26.4 changed how players log in, so joining, `op`, `deop` and World Options are where a sync problem would show.
+  - In Synced Config, change Test Text String to any other text, then press Tab until the reset button of Test Text String is selected and press Enter: it shows `Hello World!` again. YACL 3.9.12 is the first that lets Tab reach that button, and S-Lib has a mixin on that focus.
+  - If the game hangs when you change the size of the window, as section 6 asks, repeat that step with OpenGL before blaming S-Lib: 26.4 draws with Vulkan by default, and resizing can hang it.
+  - Build the jars with `./gradlew :26.4-fabric:build :26.4-neoforge:build`. Put the test mod jar and the S-Lib jar of the same node (`versions/26.4-<loader>/build/libs` in the S-Lib repository) in a Minecraft 26.4.1 instance, with YACL and, on Fabric, Fabric API and Mod Menu for 26.4.1: the game starts, the config screen opens with its seven tabs, and Synced Config starts with `Client pack: loaded`.
+
+### 34. Curve names
+
+- **Nodes:** `1.20.1-fabric`, `1.21.1-neoforge` and `26.4-fabric`.
+- **Steps and expected:**
+  - In Local Config, group "1. Primitives & Numeric Constraints", Fade Curve shows `Ease Out Cubic`. Open its list: it has 13 curves, from `Linear` to `Ease In Out Expo`, and none of them shows a constant name such as `EASE_IN_SINE`.
+  - Slide Curve shows `Constant Speed`. Open its list: the first curve is `Constant Speed`, and the other 12 have the same names as in Fade Curve.
+  - Pick `Ease In Quad` in Slide Curve and save: `slideCurve` in `config_local.json5` is `EASE_IN_QUAD`.
+  - Switch the game language to Spanish (`es_es`) and open Local Config again: Fade Curve shows `Salida cubica`, with an accent on the u, and the other curves of both lists are in Spanish too. The first curve of Slide Curve still reads `Constant Speed`: this mod has no Spanish names, so the game uses its English one. Switch the language back.
 
 ## License
 

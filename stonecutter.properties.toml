@@ -16,7 +16,7 @@ deps.jupiter = "6.1.3"
 deps.slf4j = "2.0.7"
 deps.log4j = "2.19.0"
 
-deps.slib = "4.1.0"
+deps.slib = "4.1.2"
 deps.jankson = "1.2.3"
 
 publish.modrinth_id = ""
@@ -82,3 +82,18 @@ deps.modmenu = "21.0.0"
 [neoforge."26.3"]
 mod.mc_compat = "[26.3, 26.4)"
 deps.neo_loader = "26.3.0.13-beta"
+
+
+["26.4"]
+mod.mc_releases = ["26.4", "26.4.1"]
+deps.yacl = "3.9.12+26.4"
+
+[fabric."26.4"]
+mod.mc_compat = "~26.4"
+deps.fabric_api = "0.169.4+26.4"
+deps.fabric_loader = "0.20.1"
+deps.modmenu = "22.0.0-rc.1"
+
+[neoforge."26.4"]
+mod.mc_compat = "[26.4, 26.5)"
+deps.neo_loader = "26.4.0.34-beta"
