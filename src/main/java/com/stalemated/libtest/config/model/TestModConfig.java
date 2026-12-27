@@ -19,6 +19,7 @@ import com.stalemated.lib.util.ResourceIds;
 import com.stalemated.libtest.config.nested.CategorySettings;
 import com.stalemated.libtest.config.nested.DummyEnchantmentRules;
 import com.stalemated.libtest.config.nested.DummyTooltipEntry;
+import com.stalemated.libtest.config.nested.ItemRule;
 import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.TextColor;
 import net.minecraft.resources.ResourceLocation;
@@ -254,4 +255,17 @@ public class TestModConfig {
             """)
     @Nest
     public CategorySettings visualSettings = new CategorySettings();
+
+    @Title("item_rules")
+    @Comment("""
+            ====================================================================================================
+            8. Item Rules (List with One Screen per Entry)
+            ====================================================================================================
+            Demonstrates a synced list of POJOs that the config screen edits with nestedListScreens().
+            """)
+    @Nest
+    public List<ItemRule> itemRules = new ArrayList<>(List.of(
+            new ItemRule("Mining", TextColor.fromRgb(0xFFAA00), List.of("minecraft:diamond_pickaxe", "#minecraft:logs"), true),
+            new ItemRule("Dangerous", TextColor.fromRgb(0xFF5555), List.of("minecraft:tnt"), false)
+    ));
 }

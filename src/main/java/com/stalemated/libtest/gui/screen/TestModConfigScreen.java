@@ -1,5 +1,6 @@
 package com.stalemated.libtest.gui.screen;
 
+import com.stalemated.lib.compat.yacl.builder.EntryScreens;
 import com.stalemated.lib.compat.yacl.builder.NestListBinding;
 import com.stalemated.lib.compat.yacl.builder.YaclCategoryBuilder;
 import com.stalemated.lib.compat.yacl.builder.YaclScreenBuilder;
@@ -12,6 +13,7 @@ import com.stalemated.libtest.config.model.TestModConfigInherited;
 import com.stalemated.libtest.config.model.TestModConfigLocal;
 import com.stalemated.libtest.config.model.TestShape;
 import com.stalemated.libtest.config.nested.DummyEnchantmentRules;
+import com.stalemated.libtest.config.nested.ItemRule;
 import dev.isxander.yacl3.api.ButtonOption;
 import dev.isxander.yacl3.api.OptionDescription;
 import dev.isxander.yacl3.api.controller.StringControllerBuilder;
@@ -85,6 +87,9 @@ public final class TestModConfigScreen {
                                         screen -> TooltipEntryScreen.edit(screen, synced)))
                                 .option(button("add_entry", true, screen -> TooltipEntryScreen.add(screen, synced))))
                         .nestedList("tooltipEntries"))
+                .category(synced, "item_rules", category -> category
+                        .group("pending_edit", group -> group.include("testInt"))
+                        .nestedListScreens("itemRules", "item_rule", itemRules()))
                 .category(HandMadeCategory::create)
                 .category(local, "local", YaclCategoryBuilder::autoGenerate)
                 .category(inherited, "inherited", YaclCategoryBuilder::autoGenerate);
@@ -115,6 +120,14 @@ public final class TestModConfigScreen {
                 .withKeys(enchantmentIds, DummyEnchantmentRules::new)
                 .withEntryNames(id -> Component.translatable("s_lib_test_mod.option.enchantment_allowed.entry", id))
                 .withDescription(Component.translatable("s_lib_test_mod.option.enchantment_allowed.desc"));
+    }
+
+    private static EntryScreens<ItemRule> itemRules() {
+        return EntryScreens.of(ItemRule.class, rule -> Component.literal(rule.name).withStyle(style -> style.withColor(rule.color)))
+                .withSummary(rule -> Component.translatable("s_lib_test_mod.item_rule.target_count", rule.targets.size()))
+                .withContents(rule -> rule
+                        .group("look", group -> group.include("name", "color", "glow", "glowStrength"))
+                        .listOption("targets"));
     }
 
     private static YaclControllerRegistry controllers() {

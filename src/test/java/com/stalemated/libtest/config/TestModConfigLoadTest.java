@@ -7,6 +7,7 @@ import com.stalemated.lib.config.io.InvalidEntry;
 import com.stalemated.libtest.SLibTestMod;
 import com.stalemated.libtest.config.model.TestEnum;
 import com.stalemated.libtest.config.model.TestModConfig;
+import com.stalemated.libtest.config.nested.ItemRule;
 import net.minecraft.resources.ResourceLocation;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -96,6 +97,25 @@ class TestModConfigLoadTest {
         assertEquals("kept", config.tooltipEntries.get(0).comment);
         assertEquals(1, config.tooltipEntries.get(0).textColors.size());
         assertEquals(List.of("enchantmentRules.minecraft:mending.allowed[1]", "tooltipEntries[0].textColors[1]"),
+                failures.stream().flatMap(failure -> failure.rejectedValues().stream()).map(InvalidEntry::path).toList());
+    }
+
+    @Test
+    void aNullRuleIsDroppedAndANullFieldOfARuleKeepsItsDefault() throws IOException {
+        Path file = tempDir.resolve("config.json5");
+        Files.writeString(file, "{ \"itemRules\": [null, { \"name\": null, \"glow\": true }] }");
+
+        List<ConfigLoadFailure> failures = new ArrayList<>();
+        LocalConfigManager<TestModConfig> manager = SLibConfig.local(SLibTestMod.MOD_ID, TestModConfig.class)
+                .configPath(file)
+                .onLoadFailed(failures::add)
+                .register();
+
+        List<ItemRule> rules = manager.get().itemRules;
+        assertEquals(1, rules.size());
+        assertEquals("New Rule", rules.get(0).name);
+        assertTrue(rules.get(0).glow);
+        assertEquals(List.of("itemRules[0]", "itemRules[1].name"),
                 failures.stream().flatMap(failure -> failure.rejectedValues().stream()).map(InvalidEntry::path).toList());
     }
 }

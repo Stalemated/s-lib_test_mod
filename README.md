@@ -33,7 +33,7 @@ Built on [Stalemated's Stonecutter template](https://github.com/Stalemated/templ
 ```
 
 - Each node runs in `run/<node>`. The client and the server of a node share that folder, so they also share the config files in `run/<node>/config/s-lib_test_mod/`: `config.json5` (synced) and `config_local.json5` (local).
-- `build` builds every node and runs the JUnit tests on each one. `TestModConfigScreenTest` builds both screens and checks the lang file, and `TestModConfigLoadTest` loads config files with bad elements, a key written in other case and values their type cannot read.
+- `build` builds every node and runs the JUnit tests on each one. `TestModConfigScreenTest` builds both screens and checks the lang file, and `TestModConfigLoadTest` loads config files with bad elements, a key written in other case, values their type cannot read and `null` inside a list of rules.
 - `-PnoYacl` starts a run without YACL, Mod Menu, and the Forge parsers:
 
 ```bash
@@ -58,6 +58,7 @@ The config screen is "S-Lib Test Mod Config".
 | Visual Settings           | `group("overlay_gate", ...)` and `nested("visualSettings")`      | Test Boolean Toggle again, the same option as in the Synced Config tab, then a nested object whose options use `@EnabledIf`: Enable HUD Overlay needs Test Boolean Toggle, and HUD Scale needs Enable HUD Overlay.                                                                                                                                                                       |
 | Enchantment Allowed Lists | `nestedMapLists("enchantmentRules", ...)`                        | One "Allowed with <enchantment>" list per enchantment of the game, then the keys of `enchantmentRules`. In 1.21.1, 1.21.3, 26.3 and 26.4 the enchantments come from the world, so outside a world only the map keys are shown.                                                                                                                                                           |
 | Custom Tooltips           | `group("tooltip_tools", ...)` and `nestedList("tooltipEntries")` | The Edit First Entry and Add Entry buttons, which open the Tooltip Entry screen (`editListElement`/`addListElement` with `livePreview` and `onRender`), and the tooltip entries, with S-Lib's own Add Entry under the list title and Remove Entry in each entry.                                                                                                                         |
+| Item Rules                | `nestedListScreens("itemRules", ...)`                            | Test Integer again, the same option as in the Synced Config tab, then one button per rule of `itemRules`. Each button opens the rule in its own screen, where Glow Strength needs Glow (`@EnabledIf`) and Delete Entry deletes it.                                                                                                                                                       |
 | Hand-made                 | `category(HandMadeCategory::create)`                             | A YACL category built by hand, with two item dropdowns made with `ItemOrTagControllerBuilder`: Item Or Tag suggests tags, Item Only does not. Its values live in memory and reset when the game restarts.                                                                                                                                                                                |
 | Local Config              | `autoGenerate`                                                   | The local config, which never syncs.                                                                                                                                                                                                                                                                                                                                                     |
 | Inherited Config          | `category(inherited, "inherited", ...)` with `autoGenerate`      | A local config whose class extends another one: the options of the parent class come first.                                                                                                                                                                                                                                                                                              |
@@ -76,7 +77,7 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
 
 - **Nodes:** all 10.
 - **Steps:** open Mod Menu (Fabric) or the Mods list (Forge, NeoForge) from the title screen and open the config of S-Lib Test Mod.
-- **Expected:** "S-Lib Test Mod Config" opens with the seven tabs of the table above. On `1.21.1-fabric` and `1.21.1-neoforge`, scrolling the screen with the mouse wheel leaves no `Legacy list scrolled` line in the log. On `26.3-neoforge` the log has `YACL is loaded, so the conditional mixin applied` when the title screen opens, and the config screen opens without errors: S-Lib's YACL mixins and this mod's conditional mixin both depend on `isModLoadedAtLaunch`.
+- **Expected:** "S-Lib Test Mod Config" opens with the eight tabs of the table above. On `1.21.1-fabric` and `1.21.1-neoforge`, scrolling the screen with the mouse wheel leaves no `Legacy list scrolled` line in the log. On `26.3-neoforge` the log has `YACL is loaded, so the conditional mixin applied` when the title screen opens, and the config screen opens without errors: S-Lib's YACL mixins and this mod's conditional mixin both depend on `isModLoadedAtLaunch`.
 
 ### 3. Without YACL
 
@@ -284,8 +285,8 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
 ### 20. Bad elements in nested lists
 
 - **Nodes:** `1.20.1-fabric`.
-- **Steps:** close the game. In `run/1.20.1-fabric/config/s-lib_test_mod/config.json5`, set `allowed` of `minecraft:mending` under `enchantmentRules` to `["minecraft:infinity", "Not An Id"]`, and add `"not a color"` at the end of `textColors` of the first entry of `tooltipEntries`. Start the client.
-- **Expected:** the log has `Using defaults for invalid values in config.json5` with `enchantmentRules.minecraft:mending.allowed[1]` and `tooltipEntries[0].textColors[1]`, and a new `config_backup_<date>.json5` holds the file as you wrote it. In `config.json5`, `allowed` of `minecraft:mending` is `minecraft:infinity` alone, and `textColors` of the first entry keeps its other colors. In Synced Config, under "5. Unrestricted Enchanting Rules (@Nest Map)", Allowed Enchantments of `minecraft:mending` shows `minecraft:infinity`.
+- **Steps:** close the game. In `run/1.20.1-fabric/config/s-lib_test_mod/config.json5`, set `allowed` of `minecraft:mending` under `enchantmentRules` to `["minecraft:infinity", "Not An Id"]`, and add `"not a color"` at the end of `textColors` of the first entry of `tooltipEntries`. Add `null` at the end of `itemRules`, and set `name` of its first rule to `null`. Start the client.
+- **Expected:** the log has `Using defaults for invalid values in config.json5` with `enchantmentRules.minecraft:mending.allowed[1]`, `tooltipEntries[0].textColors[1]`, `itemRules[0].name` and the path of the `null` rule, such as `itemRules[2]`, and a new `config_backup_<date>.json5` holds the file as you wrote it. In `config.json5`, `allowed` of `minecraft:mending` is `minecraft:infinity` alone, `textColors` of the first entry keeps its other colors, the first rule is called `New Rule` and the `null` rule is gone. In Synced Config, under "5. Unrestricted Enchanting Rules (@Nest Map)", Allowed Enchantments of `minecraft:mending` shows `minecraft:infinity`.
 
 ### 21. MixinExtras on every loader
 
@@ -386,7 +387,7 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
   - Run section 12 on `26.4-neoforge` with its dedicated server, and section 28 on `26.4-fabric`. 26.4 changed how players log in, so joining, `op`, `deop` and World Options are where a sync problem would show.
   - In Synced Config, change Test Text String to any other text, then press Tab until the reset button of Test Text String is selected and press Enter: it shows `Hello World!` again. YACL 3.9.12 is the first that lets Tab reach that button, and S-Lib has a mixin on that focus.
   - If the game hangs when you change the size of the window, as section 6 asks, repeat that step with OpenGL before blaming S-Lib: 26.4 draws with Vulkan by default, and resizing can hang it.
-  - Build the jars with `./gradlew :26.4-fabric:build :26.4-neoforge:build`. Put the test mod jar and the S-Lib jar of the same node (`versions/26.4-<loader>/build/libs` in the S-Lib repository) in a Minecraft 26.4.1 instance, with YACL and, on Fabric, Fabric API and Mod Menu for 26.4.1: the game starts, the config screen opens with its seven tabs, and Synced Config starts with `Client pack: loaded`.
+  - Build the jars with `./gradlew :26.4-fabric:build :26.4-neoforge:build`. Put the test mod jar and the S-Lib jar of the same node (`versions/26.4-<loader>/build/libs` in the S-Lib repository) in a Minecraft 26.4.1 instance, with YACL and, on Fabric, Fabric API and Mod Menu for 26.4.1: the game starts, the config screen opens with its eight tabs, and Synced Config starts with `Client pack: loaded`.
 
 ### 34. Curve names
 
@@ -396,6 +397,23 @@ Each test names its nodes, the steps, and the expected result. "Log" is the game
   - Slide Curve shows `Constant Speed`. Open its list: the first curve is `Constant Speed`, and the other 12 have the same names as in Fade Curve.
   - Pick `Ease In Quad` in Slide Curve and save: `slideCurve` in `config_local.json5` is `EASE_IN_QUAD`.
   - Switch the game language to Spanish (`es_es`) and open Local Config again: Fade Curve shows `Salida cubica`, with an accent on the u, and the other curves of both lists are in Spanish too. The first curve of Slide Curve still reads `Constant Speed`: this mod has no Spanish names, so the game uses its English one. Switch the language back.
+
+### 35. Item Rules
+
+- **Nodes:** `1.20.1-fabric` and `26.4-neoforge`, since 26.2 changed how screens open. The server steps use the dedicated server of `26.4-neoforge`, set up as in [Dedicated server](#dedicated-server).
+- **Steps and expected:**
+  - Open Item Rules. Under Test Integer there is Create Rule, then Mining in gold with `Targets: 2`, and Dangerous in red with `Targets: 1`.
+  - Press Create Rule. The rule screen has no Delete Entry. Press Done without changing anything: no rule was added. Press Create Rule again, set Name to `Food` and a color, and save: Delete Entry shows up at the bottom. Go back: `Food` is the last button, with its color, and it is the last rule of `itemRules` in `config.json5`.
+  - Turn Glow off in Mining: Glow Strength is greyed out right away, before saving. Clear Name and save: back in Item Rules the button reads `Unnamed`, still in gold. Put `Mining` back.
+  - Change Test Integer without saving, open Dangerous, change its color, save and go back: Dangerous has the new color, Test Integer keeps the unsaved value and Save is lit. Save: both changes are in `config.json5`.
+  - Create rules until the tab scrolls. Scroll to the bottom, collapse the Pending Edit group, open the last rule and go back: the tab, the scroll and the collapsed group stay as they were.
+  - Open Dangerous, change its name without saving and press Delete Entry. The question names the rule. Answer No: the rule screen is back with the unsaved name. Do the same with Escape.
+  - Press Delete Entry again and answer Yes: Item Rules no longer has the rule, and neither does `config.json5`.
+  - In a rule, open the dropdown of a Targets row and pick an item. Go back and use the dropdown of Item Blacklist in Synced Config: it still has its suggestions.
+  - On the dedicated server without OP, every button of Item Rules is greyed out, and its description ends with "Warning: This server does not let you edit this."
+  - With OP, open a rule, change its name without saving, and run `deop <player>` in the server console: the options of the rule are greyed out at once.
+  - Join with two clients with OP. On both, open the same rule. Delete it on the first one, then change its name on the second one and save: the list of the server does not change, the second client logs `Kept the screen changes of 'ItemRule' pending because they could not be saved`, and the game keeps running.
+  - With both clients again, open the last rule on the second one and delete the first rule on the first one. Change the name of the open rule and save: only that rule has the new name.
 
 ## License
 
